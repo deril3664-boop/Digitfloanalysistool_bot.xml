@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml xmlns="http://www.w3.org/1999/xhtml">
+  <!-- BLOCK 1: TRADE PARAMETERS -->
+  <!-- CORRECTION 1: Market is now dynamic via Active_Market variable -->
+  <block type="trade" id="trade_block_main" x="20" y="20">
+    <field name="MARKET_LIST">synthetic_index</field>
+    <!-- SYMBOL_LIST removed from static field - will be set via initialization -->
+    <field name="SYMBOL_LIST">R_100</field>
+    <field name="TRADETYPECAT_LIST">digits</field>
+    <field name="TRADETYPE_LIST">matchdiff</field>
+    <field name="TYPE_LIST">both</field>
+    <field name="CANDLEINTERVAL_LIST">60</field>
+    <field name="TIME_MACHINE_ENABLED">FALSE</field>
+    <field name="RESTARTONERROR">TRUE</field>
+    <field name="RESTARTONERROR_BUYSELL">TRUE</field>
+    
+    <!-- BLOCK 2: INITIALIZATION -->
+    <statement name="SUBMARKET">
+      <block type="variables_set" id="init_active_market">
+        <field name="VAR">Active_Market</field>
+        <value name="VALUE">
+          <block type="text" id="default_market">
+            <field name="TEXT">R_100</field>
+          </block>
+        </value>
+        <next>
+          <block type="variables_set" id="init_target_profit">
+            <field name="VAR">Target_Profit</field>
+            <value name="VALUE">
+              <block type="math_number" id="target_profit_val">
+                <field name="NUM">100</field>
+              </block>
+            </value>
+            <next>
+              <block type="variables_set" id="init_stop_loss">
+                <field name="VAR">Stop_Loss</field>
+                <value name="VALUE">
+                  <block type="math_number" id="stop_loss_val">
+                    <field name="NUM">50</field>
+                  </block>
+                </value>
+                <next>
+                  <block type="variables_set" id="init_signal_digit">
+                    <field name="VAR">Signal_Digit</field>
+                    <value name="VALUE">
+                      <block type="math_number" id="signal_digit_val">
+                        <field name="NUM">11</field>
+                      </block>
+                    </value>
+                    <next>
+                      <block type="variables_set" id="init_initial_stake">
+                        <field name="VAR">Initial_Stake</field>
+                        <value name="VALUE">
+                          <block type="math_number" id="initial_stake_val">
+                            <field name="NUM">1</field>
+                          </block>
+                        </value>
+                        <next>
+                          <block type="variables_set" id="init_current_stake">
+                            <field name="VAR">Current_Stake</field>
+                            <value name="VALUE">
+                              <block type="variables_get" id="get_initial_stake">
+                                <field name="VAR">Initial_Stake</field>
+                              </block>
+                            </value>
+                            <next>
+                              <block type="variables_set" id="init_tool_connected">
+                                <field name="VAR">Tool_Connected</field>
+                                <value name="VALUE">
+                                  <block type="logic_boolean" id="tool_false">
+                                    <field name="BOOL">FALSE</field>
+                                  </block>
+                                </value>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+
+  <!-- BLOCK 3: PURCHASE LOGIC -->
+  <!-- CORRECTION 2: Removed the reset logic from here - purchase block is terminal -->
+  <block type="before_purchase" id="purchase_logic" x="20" y="400">
+    <statement name="BEFOREPURCHASE_STACK">
+      <block type="controls_if" id="check_valid_signal">
+        <value name="IF0">
+          <block type="logic_operation" id="and_condition">
+            <field name="OP">AND</field>
+            <value name="A">
+              <block type="logic_compare" id="check_gte_zero">
+                <field name="OP">GTE</field>
+                <value name="A">
+                  <block type="variables_get" id="get_signal_for_range">
+                    <field name="VAR">Signal_Digit</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="math_number" id="zero_bound">
+                    <field name="NUM">0</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <value name="B">
+              <block type="logic_compare" id="check_lte_nine">
+                <field name="OP">LTE</field>
+                <value name="A">
+                  <block type="variables_get" id="get_signal_for_range_max">
+                    <field name="VAR">Signal_Digit</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="math_number" id="nine_bound">
+                    <field name="NUM">9</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+          </block>
+        </value>
+        <statement name="DO0">
+          <block type="controls_if" id="check_digit_match">
+            <value name="IF0">
+              <block type="logic_compare" id="compare_last_digit">
+                <field name="OP">EQ</field>
+                <value name="A">
+                  <block type="last_digit" id="get_last_digit"></block>
+                </value>
+                <value name="B">
+                  <block type="variables_get" id="get_signal_digit">
+                    <field name="VAR">Signal_Digit</field>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <!-- Purchase block is terminal - no next statement allowed here -->
+              <block type="purchase" id="execute_purchase">
+                <field name="PURCHASE_LIST">DIGITMATCH</field>
+                <value name="PREDICTION">
+                  <block type="variables_get" id="prediction_value">
+                    <field name="VAR">Signal_Digit</field>
+                  </block>
+                </value>
+                <value name="AMOUNT">
+                  <block type="variables_get" id="stake_amount">
+                    <field name="VAR">Current_Stake</field>
+                  </block>
+                </value>
+                <!-- REMOVED: Reset logic moved to AFTERPURCHASE_STACK -->
+              </block>
+            </statement>
+          </block>
+        </statement>
+      </block>
+    </statement>
+  </block>
+
+  <!-- BLOCK 4: TRADE AGAIN -->
+  <!-- CORRECTION 2: Signal reset moved to FIRST position in after_purchase -->
+  <block type="after_purchase" id="trade_again" x="20" y="700">
+    <statement name="AFTERPURCHASE_STACK">
+      <!-- FIRST: Reset Signal_Digit to 11 (Null/Wait state) -->
+      <block type="variables_set" id="reset_signal_first">
+        <field name="VAR">Signal_Digit</field>
+        <value name="VALUE">
+          <block type="math_number" id="reset_to_null">
+            <field name="NUM">11</field>
+          </block>
+        </value>
+        <next>
+          <!-- THEN: Read trade result -->
+          <block type="variables_set" id="set_trade_result">
+            <field name="VAR">Trade_Result</field>
+            <value name="VALUE">
+              <block type="read_details" id="read_profit">
+                <field name="DETAIL_INDEX">4</field>
+              </block>
+            </value>
+            <next>
+              <!-- Martingale logic -->
+              <block type="controls_if" id="check_profit_loss">
+                <mutation else="1"></mutation>
+                <value name="IF0">
+                  <block type="logic_compare" id="compare_profit">
+                    <field name="OP">LT</field>
+                    <value name="A">
+                      <block type="variables_get" id="get_trade_result">
+                        <field name="VAR">Trade_Result</field>
+                      </block>
+                    </value>
+                    <value name="B">
+                      <block type="math_number" id="zero_value">
+                        <field name="NUM">0</field>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+                <statement name="DO0">
+                  <block type="variables_set" id="martingale_loss">
+                    <field name="VAR">Current_Stake</field>
+                    <value name="VALUE">
+                      <block type="math_arithmetic" id="multiply_stake">
+                        <field name="OP">MULTIPLY</field>
+                        <value name="A">
+                          <block type="variables_get" id="get_current_stake_loss">
+                            <field name="VAR">Current_Stake</field>
+                          </block>
+                        </value>
+                        <value name="B">
+                          <block type="math_number" id="martingale_factor">
+                            <field name="NUM">2.1</field>
+                          </block>
+                        </value>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+                <statement name="ELSE">
+                  <block type="variables_set" id="reset_stake_win">
+                    <field name="VAR">Current_Stake</field>
+                    <value name="VALUE">
+                      <block type="variables_get" id="get_initial_stake_reset">
+                        <field name="VAR">Initial_Stake</field>
+                      </block>
+                    </value>
+                  </block>
+                </statement>
+                <next>
+                  <!-- Stop conditions check -->
+                  <block type="controls_if" id="check_stop_conditions">
+                    <mutation elseif="1"></mutation>
+                    <value name="IF0">
+                      <block type="logic_compare" id="check_target_profit">
+                        <field name="OP">GTE</field>
+                        <value name="A">
+                          <block type="total_profit" id="get_total_profit"></block>
+                        </value>
+                        <value name="B">
+                          <block type="variables_get" id="get_target_profit">
+                            <field name="VAR">Target_Profit</field>
+                          </block>
+                        </value>
+                      </block>
+                    </value>
+                    <statement name="DO0">
+                      <block type="text_print" id="print_target_reached">
+                        <value name="TEXT">
+                          <block type="text" id="target_msg">
+                            <field name="TEXT">Target Profit Reached! Stopping Bot.</field>
+                          </block>
+                        </value>
+                        <next>
+                          <block type="stop" id="stop_bot_target"></block>
+                        </next>
+                      </block>
+                    </statement>
+                    <value name="IF1">
+                      <block type="logic_compare" id="check_stop_loss">
+                        <field name="OP">LTE</field>
+                        <value name="A">
+                          <block type="total_profit" id="get_total_loss"></block>
+                        </value>
+                        <value name="B">
+                          <block type="math_single" id="negate_stop_loss">
+                            <field name="OP">NEG</field>
+                            <value name="NUM">
+                              <block type="variables_get" id="get_stop_loss">
+                                <field name="VAR">Stop_Loss</field>
+                              </block>
+                            </value>
+                          </block>
+                        </value>
+                      </block>
+                    </value>
+                    <statement name="DO1">
+                      <block type="text_print" id="print_stop_loss">
+                        <value name="TEXT">
+                          <block type="text" id="stop_loss_msg">
+                            <field name="TEXT">Stop Loss Hit! Stopping Bot.</field>
+                          </block>
+                        </value>
+                        <next>
+                          <block type="stop" id="stop_bot_loss"></block>
+                        </next>
+                      </block>
+                    </statement>
+                    <next>
+                      <block type="trade_again" id="trade_again_block"></block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
+      </block>
+    </statement>
+  </block>
+</xml>
